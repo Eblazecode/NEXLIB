@@ -1,6 +1,6 @@
 from rest_framework.test import APITestCase
 from rest_framework import status
-from .models import Enquiry
+from .models import Enquiry, Feature
 
 class PublicApiTests(APITestCase):
     def test_health_endpoint(self):
@@ -27,3 +27,11 @@ class PublicApiTests(APITestCase):
     def test_demo_enquiry_requires_core_fields(self):
         response = self.client.post("/api/enquiries/", {"email": "not-an-email"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_only_published_features_are_public(self):
+        Feature.objects.create(title="Visible feature", slug="visible-feature", summary="Public summary", is_published=True)
+        Feature.objects.create(title="Draft feature", slug="draft-feature", summary="Private draft", is_published=False)
+        response = self.client.get("/api/content/features/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["slug"], "visible-feature")
